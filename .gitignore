@@ -1,0 +1,35 @@
+# Keil 构建产物
+Project/Objects/
+Project/Listings/
+*.o
+*.d
+*.crf
+*.map
+*.lst
+*.lnp
+*.htm
+*.sct
+*.axf
+*.hex
+*.bin
+*.dep
+*.iex
+*.build_log.htm
+
+# Keil 用户/会话文件
+*.uvguix.*
+*.uvoptx
+*.uvgui.*
+JLinkLog.txt
+JLinkSettings.ini
+Nu_Link_Driver.ini
+
+# Keil 助手/构建日志
+*.log
+*.log.lock
+
+# 通用
+Thumbs.db
+.DS_Store
+*.bak
+*.tmp
