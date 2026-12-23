@@ -33,3 +33,6 @@ Thumbs.db
 .DS_Store
 *.bak
 *.tmp
+
+# 资料解密/中间产物（一次性，不入库）
+temp/

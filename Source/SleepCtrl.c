@@ -708,6 +708,12 @@ void SleepEnter_Check(void)								// Tick 100 ms
         EnterSleepDelay = 0;
 		EnterSleepDelay1 = 0;
     }		
+    /* upgrade: keep awake, never shutdown/sleep during CAN upgrade */
+    if(BMS_IS_UPGRADING())
+    {
+        EnterSleepDelay = 0;
+		EnterSleepDelay1 = 0;
+    }
     if(BatStatus.Bit.DisUnderVol)
     {
         EnterSleepDelay1++;

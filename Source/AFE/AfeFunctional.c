@@ -712,12 +712,12 @@ void AfeInfoUpdata(void)
 	}
 	
 	// 更新Vbat
-	BmsData.StakVoltage = qcgChip.vbat; 
+	BmsData.StakVoltage = (uint16_t)((uint32_t)qcgChip.vbat * SystemData.calibInfo.VolTotalKi / VOL_K_DEFAULT); 
 //    BmsData.StakVoltage += 1000; // TODO: TEST  
 	BmsData.CellVoltageAvg = BmsData.BatteryVoltage/CELL_NUM;
 
 	// 更新Vpack
-	BmsData.PackVoltage = qcgChip.vpack; 
+	BmsData.PackVoltage = (uint16_t)((uint32_t)qcgChip.vpack * SystemData.calibInfo.VolPackKi / VOL_K_DEFAULT); 
 	BmsData.ChargerVoltage = BmsData.PackVoltage;
 	
 	// 更新电流

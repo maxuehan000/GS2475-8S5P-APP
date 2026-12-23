@@ -13,6 +13,7 @@
 #endif
 #ifdef BWCANEXTID
 #include "CanBW.h"
+#include "CanUpgradeBW.h"
 #endif
 #include "SW_Protocol_CRC.h"
 #include "gotoboot.h"
@@ -211,8 +212,8 @@ void CAN_Filter_Init(void)
     CAN_FilterInitStructure.Filter_Num            = 4;
     CAN_FilterInitStructure.Filter_HighId     = data>>16;
     CAN_FilterInitStructure.Filter_LowId      = data;  
-    CAN_FilterInitStructure.FilterMask_HighId  = (0x1FFFFFFF >> 16) & 0xFFFF;
-    CAN_FilterInitStructure.FilterMask_LowId   = 0x1FFFFFFF & 0xFFFF;
+    CAN_FilterInitStructure.FilterMask_HighId  = (0x1FFFF7FF >> 16) & 0xFFFF;
+    CAN_FilterInitStructure.FilterMask_LowId   = 0x1FFFF7FF & 0xFFFF;
 #endif		
     CAN_FilterInitStructure.Filter_FIFOAssignment = CAN_FIFO0;    
     CAN_InitFilter(&CAN_FilterInitStructure);
@@ -1328,6 +1329,7 @@ void SwCanReceiveProcess(void)
 	{
 		BwCanBmsReceiveProcess(SwCanRxMsgNow);
 	}
+	UpgradeBWMsgProcess(SwCanRxMsgNow);
 #endif
 }
 
@@ -1385,6 +1387,7 @@ void SwCanInit(void)
 	SwHwCanInit();
 #ifdef BWCANEXTID	
 	BwCanBmsRegister(SwTxQueue);
+	UpgradeBWRegister(SwTxQueue);
 #endif	
 }
 #if 0

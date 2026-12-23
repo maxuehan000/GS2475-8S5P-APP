@@ -623,6 +623,11 @@
               <FilePath>..\Source\CanBW.c</FilePath>
             </File>
             <File>
+              <FileName>CanUpgradeBW.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Source\CanUpgradeBW.c</FilePath>
+            </File>
+            <File>
               <FileName>UpgradeCan.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\Source\UpgradeCan.c</FilePath>

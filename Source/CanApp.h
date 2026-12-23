@@ -80,8 +80,11 @@
 #define BOOT_VERSIOIN (0x00000004)
 
 #ifdef MY_ADDR_ID_2
-#define APP_VERSION (0x0096)    // 0.15.0   //  0.15.0-0.17.9为分配版本区间
-#define HARD_VERSION (0x006E) // 0.11.0     //  0.11.0-0.11.9为分配版本区间
+#define APP_MAIN_VERSION (0)     // 0.16.0  App software version
+#define APP_SUB_VERSION  (16)
+#define APP_REV_VERSION  (0)
+#define HARD_MAIN_VERSION (0)    // 0.15.x  Hardware version (rev = PCB code last 4 digits)
+#define HARD_SUB_VERSION  (15)
 #else
 	#define APP_VERSION (06)
 	#define HARD_VERSION (01)

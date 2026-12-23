@@ -25,6 +25,7 @@
 #include "DataFlash.h"
 #include "SocCalc.h"
 #include "Event.h"
+#include "UartDebug.h"
 
 
 volatile u8 BootCmdActive = 0;
@@ -403,11 +404,22 @@ void BwCanBootGoto(void)
 	    SocDataTimingSave();
 	    
 		// 更改boot标识(位于页信息的头部 )
-        #ifdef EX_FLASH_OTA_FUNC
-				SystemData.bootMark = EX_FLASH_BOOT_BWK;
-	    #else
-				SystemData.bootMark = FLASH_BOOT_BWCAN;
-		#endif
+        UartPutStringTo((uint8_t*)"BWG PWBM="); UartPutInt32To((int32_t)DataFlashPowerDownSave.BootMark, 16); UartPutStringTo((uint8_t*)"\r\n"); UartStartDebug();
+        if (DataFlashPowerDownSave.BootMark == FLASH_BOOT_KEY)
+        {
+			/* BW CAN upgrade: boot verifies with SwCrc32 */
+			SystemData.bootMark = FLASH_BOOT_KEY;
+			SystemData.UpgradeLen = DataFlashPowerDownSave.UpgradeLen;
+			SystemData.UpgradeCrc = DataFlashPowerDownSave.UpgradeCrc;
+        }
+        else
+        {
+#ifdef EX_FLASH_OTA_FUNC
+			SystemData.bootMark = EX_FLASH_BOOT_BWK;
+#else
+			SystemData.bootMark = FLASH_BOOT_BWCAN;
+#endif
+        }
 		//SystemData.UartNum = BOOT_UARTTB_FLAG;
         SystemData.OTA_MOS_HoldStatus = 0x55;
 	    DataFlashSystemWrite();

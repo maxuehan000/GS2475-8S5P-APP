@@ -37,7 +37,7 @@ extern "C"{
 // UART 通讯协议
 #define UART_TIMEOUT                    5                   // 5*1ms = 20ms 帧内数据时间间隔不高于20ms
 #define UART_CMD_DELAY              	10        			// 10*1ms = 10ms 命令回复延迟时间，确保单线通讯模式下数据正确
-#define UART_SEND_DELAY					50
+#define UART_SEND_DELAY					66
 
 #define DATA_HEAD                       0xF1                // 帧头 Header
 #define DATA_END                        0xF2                // 帧尾 End
@@ -145,6 +145,8 @@ extern "C"{
 #define COMM_RPO_CHG_MOS_OFF            0x11                // 关预充电MOS
 #define COMM_RPO_DIS_MOS_ON             0x12                // 开预放电MOS
 #define COMM_RPO_DISD_MOS_OFF           0x13                // 关预放电MOS
+#define COMM_BL_ODD_NUM                 0x14                // 均衡奇数节
+#define COMM_BL_DOUBLE_NUM              0x15                // 均衡欧数节
 
 
 
@@ -155,6 +157,7 @@ extern "C"{
 #define COMM_CALIB_DIS_CURRENT          0x03                // 放电电机电流校准
 #define COMM_CALIB_BRUSH_CURRENT        0x04                // 放电地刷电流校准
 #define COMM_CALIB_ZERO_CURRENT_BIAS    0x05                // 校准零漂
+#define COMM_CALIB_VPACK_VOL            0x08                // P+电压(PACK端)校准
 #define COMM_K_TOTAL_VOL                0x10                // 读取电芯总电压校准K值
 #define COMM_K_CELL_VOL                 0x11                // 读取各节电芯电压校准K值
 #define COMM_K_CHG_CURRENT              0x12                // 读取充电电流校准K值
@@ -182,7 +185,8 @@ extern "C"{
 #define COMM_CFG_FCC                    0xB0    // 读写满充保护参数
 #define COMM_CFG_BLA                    0xB1    // 读写均衡参数
 
-#define COMM_EN_BEZZER                  0xE0    // 读写使能蜂鸣器
+#define COMM_CLEAR_STATUS                  0xE0    // 清除电池包状态位
+//#define COMM_EN_BEZZER                  0xE0    // 读写使能蜂鸣器
 #define COMM_EN_LED_R                   0xE1    // 读写使能运行灯
 #define COMM_EN_LED_A                   0xE2    // 读写使能警告灯
 

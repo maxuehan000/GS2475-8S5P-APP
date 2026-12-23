@@ -36,6 +36,7 @@
 #endif
 #ifdef AFE_MODEULE
 #include "AfeFunctional.h"
+#include "CanApp.h"
 #endif
 
 
@@ -145,16 +146,6 @@ void CanFuncProduce(void)
     			memcpy((u8 *)&TxMsgNow.Data[2], SW_VERSION, BW_PAYLOAD_LEN);
     			TxMsgNow.DLC = 8;   
     			queue_push_back(BwTxQueue, &TxMsgNow);
-    			
-    			TxMsgNow.Data[0] = FunCode|(1<<1);
-        		memcpy((u8 *)&TxMsgNow.Data[2], SW_VERSION+BW_PAYLOAD_LEN, BW_PAYLOAD_LEN);
-        		TxMsgNow.DLC = 8;
-        		queue_push_back(BwTxQueue, &TxMsgNow);
-
-        		TxMsgNow.Data[0] = FunCode|(2<<1);
-        		memcpy((u8 *)&TxMsgNow.Data[2], SW_VERSION+BW_PAYLOAD_LEN*2, 1);
-        		TxMsgNow.DLC = 3;
-        		queue_push_back(BwTxQueue, &TxMsgNow);
         	}
         }
         break;
@@ -164,15 +155,33 @@ void CanFuncProduce(void)
 		{
 			if ((MultiMsg==0) && (RxMsgNow.Data[2]==0))
         	{
-        		TxMsgNow.Data[0] = FunCode|(0<<1);
-    			memcpy((u8 *)&TxMsgNow.Data[2], HW_VERSION, BW_PAYLOAD_LEN);
-    			TxMsgNow.DLC = 8;   
-    			queue_push_back(BwTxQueue, &TxMsgNow);
-    			
-    			TxMsgNow.Data[0] = FunCode|(1<<1);
-        		memcpy((u8 *)&TxMsgNow.Data[2], HW_VERSION+BW_PAYLOAD_LEN, BW_PAYLOAD_LEN);
-        		TxMsgNow.DLC = 8;
-        		queue_push_back(BwTxQueue, &TxMsgNow);
+        		{	/* build "0.15.xx", xx from PCB QR code last 2 digits */
+            		u8 hwstr[8];
+            		hwstr[0] = (u8)('0' + HARD_MAIN_VERSION);
+            		hwstr[1] = '.';
+            		hwstr[2] = (u8)('0' + (HARD_SUB_VERSION/10));
+            		hwstr[3] = (u8)('0' + (HARD_SUB_VERSION%10));
+            		hwstr[4] = '.';
+            		if(QRData.QR_Code[30]>=0x30 && QRData.QR_Code[30]<=0x39 && QRData.QR_Code[31]>=0x30 && QRData.QR_Code[31]<=0x39)
+            		{
+            			hwstr[5] = QRData.QR_Code[30];
+            			hwstr[6] = QRData.QR_Code[31];
+            		}
+            		else
+            		{
+            			hwstr[5] = '0';
+            			hwstr[6] = '0';
+            		}
+        			TxMsgNow.Data[0] = FunCode|(0<<1);
+    				memcpy((u8 *)&TxMsgNow.Data[2], hwstr, BW_PAYLOAD_LEN);
+    				TxMsgNow.DLC = 8;
+    				queue_push_back(BwTxQueue, &TxMsgNow);
+
+        			TxMsgNow.Data[0] = FunCode|(1<<1);
+        			TxMsgNow.Data[2] = hwstr[6];
+        			TxMsgNow.DLC = 3;
+        			queue_push_back(BwTxQueue, &TxMsgNow);
+        		}
         	}
 		}
 		break ;
@@ -398,30 +407,27 @@ void CanFuncVoltage(void)
 *****************************************************************************/
 void CanFuncCurrent(void)
 {
-	u16 Data16;
-	
     switch(CmdCode)
     {
         // 读取充电电流值
         case COMM_CHG_CUR:
         {       
-        	Data16 = 0;//ChgCurAvgAD*31/2;// =/4096*3300/52*1000;
-            TxMsgNow.Data[2] = (u8)(BmsData.ChargerVoltage>>8);
-            TxMsgNow.Data[3] = (u8)BmsData.ChargerVoltage;
-            TxMsgNow.Data[4] = (u8)(Data16>>8);
-            TxMsgNow.Data[5] = (u8)Data16;
+            TxMsgNow.Data[2] = (u8)(BmsData.ChargeCurrent>>24);
+            TxMsgNow.Data[3] = (u8)(BmsData.ChargeCurrent>>16);
+            TxMsgNow.Data[4] = (u8)(BmsData.ChargeCurrent>>8);
+            TxMsgNow.Data[5] = (u8)BmsData.ChargeCurrent;
             TxMsgNow.DLC = 6;
             queue_push_back(BwTxQueue, &TxMsgNow);
         }
         break;
 
-        // 读取马达1的电流值
+        // 读取放电的电流值
         case COMM_DISCHG_CUR1:
         {            
-            TxMsgNow.Data[2] = (u8)(BmsData.ChargerVoltage>>24);
-            TxMsgNow.Data[3] = (u8)(BmsData.ChargerVoltage>>16);
-            TxMsgNow.Data[4] = (u8)(BmsData.ChargerVoltage>>8);
-            TxMsgNow.Data[5] = (u8)BmsData.ChargerVoltage;
+            TxMsgNow.Data[2] = (u8)(BmsData.DisChargeCurrent>>24);
+            TxMsgNow.Data[3] = (u8)(BmsData.DisChargeCurrent>>16);
+            TxMsgNow.Data[4] = (u8)(BmsData.DisChargeCurrent>>8);
+            TxMsgNow.Data[5] = (u8)BmsData.DisChargeCurrent;
             TxMsgNow.DLC = 6;
             queue_push_back(BwTxQueue, &TxMsgNow);
         }
@@ -523,8 +529,8 @@ void CanFuncNtc(void)
 		{            
             TxMsgNow.Data[2] = (u8)(BmsData.PackNtcK[0]/10-(273-50));
             TxMsgNow.Data[3] = (u8)(BmsData.PackNtcK[1]/10-(273-50));
-            TxMsgNow.Data[4] = 0;//(u8)(BmsData.PackNtcK[2]/10-(273-50));
-            TxMsgNow.Data[5] = 0;//(u8)(BmsData.PackNtcK[3]/10-(273-50));
+            TxMsgNow.Data[4] = (u8)(BmsData.PackNtcK[2]/10-(273-50));
+            TxMsgNow.Data[5] = (u8)(BmsData.PackNtcK[3]/10-(273-50));
             TxMsgNow.DLC = 6;
             queue_push_back(BwTxQueue, &TxMsgNow);
         }
@@ -535,6 +541,14 @@ void CanFuncNtc(void)
             TxMsgNow.Data[2] = (u8)(BmsData.MosNtcK[0]/10-(273-50));
             TxMsgNow.Data[3] = (u8)(BmsData.MosNtcK[1]/10-(273-50));
             TxMsgNow.DLC = 4;
+            queue_push_back(BwTxQueue, &TxMsgNow);
+        }
+		break;
+
+		case COMM_PRE_NTC_K:
+		{            
+            TxMsgNow.Data[2] = (u8)(BmsData.PreRNtcK/10-(273-50));
+            TxMsgNow.DLC = 3;
             queue_push_back(BwTxQueue, &TxMsgNow);
         }
 		break;
@@ -674,6 +688,100 @@ void CanFuncCtrl(void)
 {
     switch(CmdCode)
     {
+        // 开充电MOS(预充MOS)
+        case COMM_CHG_MOS_ON:
+        {
+            if (BmsIsFactoryTest())
+            {
+                AfeSetMosfet(ON_CHG);
+                TxMsgNow.Data[2] = BW_ACK_OK;
+            }
+            else
+            {
+                TxMsgNow.Data[2] = BW_ACK_FAIL;
+            }
+            TxMsgNow.DLC = 3;
+            queue_push_back(BwTxQueue, &TxMsgNow);
+        }
+        break;
+
+        // 关充电MOS(预充MOS)
+        case COMM_CHG_MOS_OFF:
+        {
+            if (BmsIsFactoryTest())
+            {
+                AfeSetMosfet(OFF_CHG);
+                TxMsgNow.Data[2] = BW_ACK_OK;
+            }
+            else
+            {
+                TxMsgNow.Data[2] = BW_ACK_FAIL;
+            }
+            TxMsgNow.DLC = 3;
+            queue_push_back(BwTxQueue, &TxMsgNow);
+        }
+        break;
+
+        // 开放电MOS(预放MOS)
+        case COMM_DIS_MOS_ON:
+        {
+            if (BmsIsFactoryTest())
+            {
+                AfeSetMosfet(ON_DSG);
+                TxMsgNow.Data[2] = BW_ACK_OK;
+            }
+            else
+            {
+                TxMsgNow.Data[2] = BW_ACK_FAIL;
+            }
+            TxMsgNow.DLC = 3;
+            queue_push_back(BwTxQueue, &TxMsgNow);
+        }
+        break;
+
+        // 关放电MOS(预放MOS)
+        case COMM_DISD_MOS_OFF:
+        {
+            if (BmsIsFactoryTest())
+            {
+                AfeSetMosfet(OFF_DSG);
+                TxMsgNow.Data[2] = BW_ACK_OK;
+            }
+            else
+            {
+                TxMsgNow.Data[2] = BW_ACK_FAIL;
+            }
+            TxMsgNow.DLC = 3;
+            queue_push_back(BwTxQueue, &TxMsgNow);
+        }
+        break;
+
+        // 充电均衡控制: Data[2]=均衡通道bit掩码, Data[3]=1开/0关
+        case COMM_SET_BLANCE:
+        {
+            if (BmsIsFactoryTest())
+            {
+                if (RxMsgNow.Data[3] == 0x01)
+                {
+                    kc61304h_cb_set((uint16_t)RxMsgNow.Data[2]);
+                    kc61304h_swcb_enable();
+                }
+                else
+                {
+                    kc61304h_cb_set(0);
+                    kc61304h_swcb_disable();
+                }
+                TxMsgNow.Data[2] = BW_ACK_OK;
+            }
+            else
+            {
+                TxMsgNow.Data[2] = BW_ACK_FAIL;
+            }
+            TxMsgNow.DLC = 3;
+            queue_push_back(BwTxQueue, &TxMsgNow);
+        }
+        break;
+
         // 强制进入生产测试模式
         case COMM_SET_TEST_MODE:
         {
@@ -836,7 +944,7 @@ void CanFuncCtrl(void)
         // 控制LED全亮
         case COMM_SET_LED_ON:
         {
-        	if (IS_FACTORY_TEST_MODE())
+        	if (BmsIsFactoryTest())
         	{
 	            LedTestSet = RxMsgNow.Data[2];
 	            LedTestSet <<= 8;
@@ -885,7 +993,7 @@ void CanFuncCtrl(void)
 
         case COMM_ACTIVE_DATE:
         {
-        	if (IS_FACTORY_TEST_MODE())
+        	if (BmsIsFactoryTest())
         	{
 	            BMS_ACTIVE_TIME = RxMsgNow.Data[2];
 	            BMS_ACTIVE_TIME <<= 8;
@@ -903,7 +1011,7 @@ void CanFuncCtrl(void)
 
         case COMM_SET_BLANCE:
 		{
-			if (IS_FACTORY_TEST_MODE())
+			if (BmsIsFactoryTest())
 			{			
 				FactoryBalanceSelect = 0;
 				FactoryBalanceEnable = 0;
@@ -967,6 +1075,31 @@ void CanFuncCalib(void)
 
     switch(CmdCode)
     {
+        case COMM_CALIB_TOTAL_VOL:
+        {
+            uint8_t ret = 0;
+            ret = CalibTotalVol((u8 *)(&RxMsgNow.Data[2]));
+            if (ret == 1)
+            {
+                ret = DataFlashSystemWrite();
+                if (ERROR == ret)
+                {
+                    TxMsgNow.Data[2] = BW_ACK_FAIL;
+                }
+                else
+                {
+                    TxMsgNow.Data[2] = BW_ACK_OK;
+                }
+            }
+            else
+            {
+                TxMsgNow.Data[2] = BW_ACK_FAIL;
+            }
+            TxMsgNow.DLC = 3;
+            queue_push_back(BwTxQueue, &TxMsgNow);
+        }
+        break;
+
     #ifndef AFE_MODEULE
         case COMM_CALIB_CELL_VOL:
         {        	
@@ -1078,6 +1211,31 @@ void CanFuncCalib(void)
         case COMM_CALIB_CHARGER_VOL:
         {
         //	CalibChargerVol((u8 *)(&UartBuf[6]));
+        }
+        break;
+
+        case COMM_CALIB_VPACK_VOL:
+        {
+            uint8_t ret = 0;
+            ret = CalibPackVol((u8 *)(&RxMsgNow.Data[2]));
+            if (ret == 1)
+            {
+                ret = DataFlashSystemWrite();
+                if (ERROR == ret)
+                {
+                    TxMsgNow.Data[2] = BW_ACK_FAIL;
+                }
+                else
+                {
+                    TxMsgNow.Data[2] = BW_ACK_OK;
+                }
+            }
+            else
+            {
+                TxMsgNow.Data[2] = BW_ACK_FAIL;
+            }
+            TxMsgNow.DLC = 3;
+            queue_push_back(BwTxQueue, &TxMsgNow);
         }
         break;
 
@@ -1256,7 +1414,7 @@ void FuncATE(u8 rwFlag)
 		{
 			UartBuf[5] = 1;											// 数据长度 1个
 			
-			if (IS_FACTORY_TEST_MODE())
+			if (BmsIsFactoryTest())
 			{
 				// 测试模式下,临时控制MOS持续5S,5S后解除强制控制
 				// UartBuf[6]=放电MOS控制; =1为开启 =0为关闭

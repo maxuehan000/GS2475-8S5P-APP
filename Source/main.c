@@ -95,6 +95,9 @@
 #include "multican.h"
 #include "candrv.h"
 #include "AND_CAN_Protocol.h" 
+#ifdef BWCANEXTID
+#include "CanUpgradeBW.h"
+#endif
 #endif
 #include "Calib.h"
 /******************************************************************************/
@@ -196,6 +199,9 @@ void TimeBaseManager(void)
         case 4:
 			#if(MUL_BAG_ENABLE == 1)
 				TimerCan10msFlag=1;
+			#endif
+			#ifdef BWCANEXTID
+				UpgradeBwTimerCallBack(1);
 			#endif
             TimerPowerFlag = 1;
            
@@ -370,6 +376,80 @@ void BmsCtrl(void)
     ChgProtcetCheck();
 
     BmsSchedule();
+    // ==== DBG: single-pack charge/discharge path diag (round-robin 4 segments) ====
+    {
+        static uint16_t dbgcnt = 0;
+        static uint8_t  dbgseg = 0;
+        extern uint16_t DisStopRet_reason;
+        if (++dbgcnt >= 50)
+        {
+            dbgcnt = 0;
+            UartResetDebug();
+            switch(dbgseg)
+            {
+                case 0:
+                    UartPutStringTo((uint8_t*)"[DIAG] Sgl=");
+                    UartPutInt32To((int32_t)MulsingleMode, 10);
+                    UartPutStringTo((uint8_t*)" Mode=");
+                    UartPutInt32To((int32_t)BmsGetMode(), 10);
+                    UartPutStringTo((uint8_t*)" V=");
+                    UartPutInt32To((int32_t)BmsData.BatteryVoltage, 10);
+                    UartPutStringTo((uint8_t*)" Dc=");
+                    UartPutInt32To((int32_t)BmsData.DisChargeCurrent, 10);
+                    UartPutStringTo((uint8_t*)" Cc=");
+                    UartPutInt32To((int32_t)BmsData.ChargeCurrent, 10);
+                    UartPutStringTo((uint8_t*)" VldV=");
+                    UartPutInt32To((int32_t)BmsData.BatValidFlag, 10);
+                    UartPutStringTo((uint8_t*)" VldT=");
+                    UartPutInt32To((int32_t)BmsData.TempValid, 10);
+                    UartPutStringTo((uint8_t*)" Key=");
+                    UartPutInt32To((int32_t)BatStatus.Bit.KeyOn, 10);
+                    UartPutStringTo((uint8_t*)" Det=");
+                    UartPutInt32To((int32_t)BatStatus.Bit.DetIn, 10);
+                    UartPutStringTo((uint8_t*)" ChgIN=");
+                    UartPutInt32To((int32_t)BatStatus.Bit.ChgIN, 10);
+                    break;
+                case 1:
+                    UartPutStringTo((uint8_t*)"[DIAG] Dsg Dis=");
+                    UartPutInt32To((int32_t)BatStatus.Bit.Dis, 10);
+                    UartPutStringTo((uint8_t*)" Dmos=");
+                    UartPutInt32To((int32_t)BatStatus.Bit.Dmos, 10);
+                    UartPutStringTo((uint8_t*)" PDmos=");
+                    UartPutInt32To((int32_t)BatStatus.Bit.PDmos, 10);
+                    UartPutStringTo((uint8_t*)" HostDis=");
+                    UartPutInt32To((int32_t)BatStatus.Bit.HostDis, 10);
+                    UartPutStringTo((uint8_t*)" StpRes=");
+                    UartPutInt32To((int32_t)DisStopRet_reason, 16);
+                    break;
+                case 2:
+                    UartPutStringTo((uint8_t*)"[DIAG] Chg Chg=");
+                    UartPutInt32To((int32_t)BatStatus.Bit.Chg, 10);
+                    UartPutStringTo((uint8_t*)" Cmos=");
+                    UartPutInt32To((int32_t)BatStatus.Bit.Cmos, 10);
+                    UartPutStringTo((uint8_t*)" PCmos=");
+                    UartPutInt32To((int32_t)BatStatus.Bit.PCmos, 10);
+                    UartPutStringTo((uint8_t*)" HostChg=");
+                    UartPutInt32To((int32_t)BatStatus.Bit.HostChg, 10);
+                    UartPutStringTo((uint8_t*)" ChgProt=");
+                    UartPutInt32To((int32_t)MulBatStatus.Bytes.ChgProt, 16);
+                    UartPutStringTo((uint8_t*)" DisProt=");
+                    UartPutInt32To((int32_t)MulBatStatus.Bytes.DisProt, 16);
+                    break;
+                case 3:
+                    UartPutStringTo((uint8_t*)"[DIAG] MtAllow=");
+                    UartPutInt32To((int32_t)MtBmsAllow.byte, 16);
+                    UartPutStringTo((uint8_t*)" AfeDsg=");
+                    UartPutInt32To((int32_t)MulBatStatus.Bits.AfeDsg, 10);
+                    UartPutStringTo((uint8_t*)" AfeChg=");
+                    UartPutInt32To((int32_t)MulBatStatus.Bits.AfeChg, 10);
+                    break;
+                default:
+                    break;
+            }
+            UartStartDebug();
+            if (++dbgseg >= 4) dbgseg = 0;
+        }
+    }
 }
 
 void KeyCtrl(void)
@@ -544,12 +624,15 @@ int main(void)
 	//	if(!StoreData.f_can_use)
 	   {
 	      SwCanCtrl();
+#ifdef BWCANEXTID
+	      UpgradeBWSchedule();
+#endif
 	   }      
 #if(MUL_BAG_ENABLE == 1)
 		CanCtrl();
 #endif
 #ifdef UART_DEBUG
-		UartDebug();
+		//UartDebug();  // close periodic debug print, keep UartPutStringTo usable
 #endif
     }
 }
@@ -582,65 +665,31 @@ void UartDebug(void)
     switch (debugTask++)
     {
         case 0:
-            UartPutStringTo((uint8_t *)"XX: ");
-            
-            UartPutInt32To(ZnyTest2, 10);
-			UartPutStringTo((uint8_t *)"  ");
-        
-            UartPutInt32To(ZnyTest3, 10);
-			UartPutStringTo((uint8_t *)"  ");
-//            
-//            UartPutInt32To(BmsData.PackVoltage, 10);
-//			UartPutStringTo((uint8_t *)"  ");
-        
-//            UartPutInt32To(ZnyTest3, 10);
-//			UartPutStringTo((uint8_t *)"  ");
-        
-                 UartPutInt32To(BatStatus.Bit.Chg, 10);
-			UartPutStringTo((uint8_t *)"  ");
-        
-            UartPutInt32To(MtBmsAllow.bit.ChgMosAllow, 10);
-			UartPutStringTo((uint8_t *)"  ");
-        
-        UartPutStringTo((uint8_t *)"D: ");
-         UartPutInt32To(BatStatus.Bit.Dis, 10);
-			UartPutStringTo((uint8_t *)"  ");
-        
-         UartPutInt32To(MtBmsAllow.bit.DisMosAllow, 10);
-			UartPutStringTo((uint8_t *)"  ");
-            
-//            UartPutInt32To(AdcGetIdNum(), 10);
-//			UartPutStringTo((uint8_t *)"  ");
-//            
-//			UartPutInt32To(MultiCanAddr(), 10);
-//			UartPutStringTo((uint8_t *)"  ");
-//			
-//            UartPutInt32To(BatStatus.Bit.KeyOn, 10);
-//			UartPutStringTo((uint8_t *)"  ");
-//            
-//			UartPutInt32To(BatStatus.Bit.PDmos, 10);
-//			UartPutStringTo((uint8_t *)" ");
-//			UartPutInt32To(BatStatus.Bit.Dmos, 10);
-//			UartPutStringTo((uint8_t *)" ");
-//			UartPutInt32To(BatStatus.Bit.Cmos, 10);
-//			UartPutStringTo((uint8_t *)"   ");
-//            
-//			UartPutInt32To(MtBmsAllow.bit.DisMosAllow, 10);
-//			UartPutStringTo((uint8_t *)" ");
-//            
-//			UartPutInt32To(MtBmsAllow.bit.ChgMosAllow, 10);
-//			UartPutStringTo((uint8_t *)"   ");
-//            
-//            
-//            UartPutInt32To(AfeDmos, 10);
-//			UartPutStringTo((uint8_t *)" ");
-//			UartPutInt32To(AfeCmos, 10);
-//			UartPutStringTo((uint8_t *)" ");
-            
-//			UartPutInt32To(ZnyTest1, 10);
-//			UartPutStringTo((uint8_t *)"  ");
-			
-//            UartPutStringTo((uint8_t *)"\r\n");
+            UartPutStringTo((uint8_t *)"SD=");
+            UartPutInt32To(BmsIsShutdown(), 10);
+            UartPutStringTo((uint8_t *)" DDV=");
+            UartPutInt32To(StoreData.lockStateInfo.DDV, 10);
+            UartPutStringTo((uint8_t *)" DDUV=");
+            UartPutInt32To(BatStatus.Bit.DisDeepUV, 10);
+            UartPutStringTo((uint8_t *)" DUV=");
+            UartPutInt32To(BatStatus.Bit.DisUnderVol, 10);
+            UartPutStringTo((uint8_t *)" Dis=");
+            UartPutInt32To(BatStatus.Bit.Dis, 10);
+            UartPutStringTo((uint8_t *)" Dmos=");
+            UartPutInt32To(BatStatus.Bit.Dmos, 10);
+            UartPutStringTo((uint8_t *)" PDmos=");
+            UartPutInt32To(BatStatus.Bit.PDmos, 10);
+            UartPutStringTo((uint8_t *)" KeyOn=");
+            UartPutInt32To(BatStatus.Bit.KeyOn, 10);
+            UartPutStringTo((uint8_t *)" Mode=");
+            UartPutInt32To(BmsGetMode(), 10);
+            UartPutStringTo((uint8_t *)" Vmin=");
+            UartPutInt32To(BmsData.CellVoltage[BmsData.CellVoltageMinIndex], 10);
+            UartPutStringTo((uint8_t *)" VminIdx=");
+            UartPutInt32To(BmsData.CellVoltageMinIndex, 10);
+            UartPutStringTo((uint8_t *)" T=");
+            UartPutInt32To(TBUartTimer, 10);
+            UartPutStringTo((uint8_t *)"\r\n");
             break;
 
         case 1:

@@ -52,6 +52,7 @@ int16_t Insert_Vpack = 0;
 #endif
 
 queue  AppTxQueue;
+static u8 CanApp_VerStr[8];
 
 #define LENGTH(x) (x)
 static const uint8_t CMD_SPEC[4] = {0x4FU,0x4BU,0x47U,0x43U}; 
@@ -61,8 +62,8 @@ static const stCanReadDataType CAN_DATA[] =
 	{NULL, 0x4010U, 0x00U, LENGTH(1U)}, // 0x15   电芯数量
 	{NULL, 0x4011U, 0x00U, LENGTH(1U)}, // 0x15   温度数量
 	{NULL, 0x4012U, 0x00U, LENGTH(4U)}, // 0x15   BOOT软件版本
-	{NULL, 0x4013U, 0x00U, LENGTH(4U)}, // 0x15   应用软件版本
-	{NULL, 0x4014U, 0x00U, LENGTH(4U)}, // 0x15   硬件版本
+	{NULL, 0x4013U, 0x00U, LENGTH(8U)}, // 0x15   应用软件版本
+	{NULL, 0x4014U, 0x00U, LENGTH(8U)}, // 0x15   硬件版本
 	{NULL, 0x4015U, 0x00U, LENGTH(4U)}, // 0x15   运行总时间
 
 	{NULL, 0x4016U, 0x00U, LENGTH(2U)}, // 0x14  总电压
@@ -590,7 +591,6 @@ void CanApp_LoadData(void)
 {
   CanTxMessage *TxMsgPtr;
 	uint16_t u16Value;
-	uint32_t u32Value;
     int16_t i16V;
 	static uint8_t LifeTime=0,LifeCnt=1;
     static uint8_t canStopNum = 0;
@@ -665,15 +665,10 @@ void CanApp_LoadData(void)
 				break;
 			case 1U:
 				TxMsgPtr->Data[0] = CanApp_TestTxNum;
-            	u32Value = APP_VERSION;
-//				if(QRData.QR_Code[8]>=0x30 && QRData.QR_Code[8]<=0x39 && QRData.QR_Code[7]>=0x30 && QRData.QR_Code[7]<=0x39)
-//				   u32Value = u32Value+(QRData.QR_Code[7]-0x30)*100+(QRData.QR_Code[8]-0x30)*10;				
-//				if(QRData.QR_Code[14]>=0x33&&QRData.QR_Code[14]<=0x39&&QRData.QR_Code[13]>=0x30&&QRData.QR_Code[13]<=0x39)
-//				   u32Value = u32Value + (QRData.QR_Code[14]-0x33);//+(QRData.QR_Code[13]-0x30)*10;
-				TxMsgPtr->Data[1] = (uint8_t)(u32Value>>0);//APP_VERSION
-				TxMsgPtr->Data[2] = (uint8_t)(u32Value>>8);
-				TxMsgPtr->Data[3] = (uint8_t)(u32Value>>16);
-				TxMsgPtr->Data[4] = (uint8_t)(u32Value>>24);
+				TxMsgPtr->Data[1] = '0' + (APP_SUB_VERSION/10);
+				TxMsgPtr->Data[2] = '0' + (APP_SUB_VERSION%10);
+				TxMsgPtr->Data[3] = '.';
+				TxMsgPtr->Data[4] = '0' + APP_REV_VERSION;
 				TxMsgPtr->Data[5] = 0U;
 				TxMsgPtr->Data[6] = 0U;
 				TxMsgPtr->Data[7] = 0U;
@@ -683,15 +678,13 @@ void CanApp_LoadData(void)
 				break;
 			case 2U:
 				TxMsgPtr->Data[0] = CanApp_TestTxNum;
-				u32Value = HARD_VERSION;
-//				if(QRData.QR_Code[8]>=0x30 && QRData.QR_Code[8]<=0x39 && QRData.QR_Code[7]>=0x30 && QRData.QR_Code[7]<=0x39)
-//				   u32Value = u32Value+(QRData.QR_Code[7]-0x30)*100+(QRData.QR_Code[8]-0x30)*10;				
-//				if(QRData.QR_Code[14]>=0x33&&QRData.QR_Code[14]<=0x39&&QRData.QR_Code[13]>=0x30&&QRData.QR_Code[13]<=0x39)
-//				   u32Value = u32Value + (QRData.QR_Code[14]-0x33);//+(QRData.QR_Code[13]-0x30)*10;
-				TxMsgPtr->Data[1] = (uint8_t)(u32Value>>0);//HARD_VERSION
-				TxMsgPtr->Data[2] = (uint8_t)(u32Value>>8);
-				TxMsgPtr->Data[3] = (uint8_t)(u32Value>>16);
-				TxMsgPtr->Data[4] = (uint8_t)(u32Value>>24);
+				TxMsgPtr->Data[1] = '0' + (HARD_SUB_VERSION/10);
+				TxMsgPtr->Data[2] = '0' + (HARD_SUB_VERSION%10);
+				TxMsgPtr->Data[3] = '.';
+				if(QRData.QR_Code[31]>=0x30 && QRData.QR_Code[31]<=0x39)
+					TxMsgPtr->Data[4] = QRData.QR_Code[31];
+				else
+					TxMsgPtr->Data[4] = '0';
 				TxMsgPtr->Data[5] = 0;
 				TxMsgPtr->Data[6] = 0;
 				TxMsgPtr->Data[7] = 0;
@@ -699,7 +692,6 @@ void CanApp_LoadData(void)
 				//queue_push_back(AppTxQueue, &TxMsgPtr);
 				//CAN_TransmitMessage(SW_CAN_DEV, TxMsgPtr);
 				break;
-
 			case 3U:
 				TxMsgPtr->Data[0] = CanApp_TestTxNum;
 				TxMsgPtr->Data[1] = (uint8_t)(TotalRunTime>>0);//运行总时间
@@ -1252,7 +1244,6 @@ void CanApp_UserProtocal(CanRxMessage * RxMsgPtr)
 	uint8_t i,canapp_id;
 	int16_t i16Value[7],i16V;
 	uint16_t u16Value;
-	uint32_t u32Value;
 	uint8_t logNum = 0; 
 	static uint8_t logCurentFrameNum = 0; 
 //    static bool IsRevHistoryFlag = false;
@@ -1450,27 +1441,49 @@ void CanApp_UserProtocal(CanRxMessage * RxMsgPtr)
 				 break;
 			
 			case CANAPP_INDEX_APP_VERSION: //应用软件版本号
-                u32Value = APP_VERSION;
-//				if(QRData.QR_Code[8]>=0x30 && QRData.QR_Code[8]<=0x39 && QRData.QR_Code[7]>=0x30 && QRData.QR_Code[7]<=0x39)
-//				   u32Value = u32Value+(QRData.QR_Code[7]-0x30)*100+(QRData.QR_Code[8]-0x30)*10;				
-//				if(QRData.QR_Code[14]>=0x33&&QRData.QR_Code[14]<=0x39&&QRData.QR_Code[13]>=0x30&&QRData.QR_Code[13]<=0x39)
-//				   u32Value = u32Value + (QRData.QR_Code[14]-0x33);//+(QRData.QR_Code[13]-0x30)*10;		
-				 TxMsgPtr->Data[4] = (uint8_t)(u32Value>>0);//APP_VERSION;
-				 TxMsgPtr->Data[5] = (uint8_t)(u32Value>>8);
-				 TxMsgPtr->Data[6] = (uint8_t)(u32Value>>16);
-				 TxMsgPtr->Data[7] = (uint8_t)(u32Value>>24);					 
+				 if(CanApp_biSdoRxSuccess == ON)
+				 {
+				 	CanApp_VerStr[0] = '0';
+				 	CanApp_VerStr[1] = '.';
+				 	CanApp_VerStr[2] = '0' + (APP_SUB_VERSION/10);
+				 	CanApp_VerStr[3] = '0' + (APP_SUB_VERSION%10);
+				 	CanApp_VerStr[4] = '.';
+				 	CanApp_VerStr[5] = '0' + APP_REV_VERSION;
+				 	CanApp_VerStr[6] = 0;
+				 	CanApp_VerStr[7] = 0;
+				 	CanApp_ReqMsgNum = 2;
+				 }
+				 TxMsgPtr->Data[4] = CanApp_VerStr[CanApp_CurMsgNum*4 + 0];
+				 TxMsgPtr->Data[5] = CanApp_VerStr[CanApp_CurMsgNum*4 + 1];
+				 TxMsgPtr->Data[6] = CanApp_VerStr[CanApp_CurMsgNum*4 + 2];
+				 TxMsgPtr->Data[7] = CanApp_VerStr[CanApp_CurMsgNum*4 + 3];
 				 break;
 			
 			case CANAPP_INDEX_HARD_VERSION: //硬件版本号
-				u32Value = HARD_VERSION;
-//				if(QRData.QR_Code[8]>=0x30 && QRData.QR_Code[8]<=0x39 && QRData.QR_Code[7]>=0x30 && QRData.QR_Code[7]<=0x39)
-//				   u32Value = u32Value+(QRData.QR_Code[7]-0x30)*100+(QRData.QR_Code[8]-0x30)*10;				
-//				if(QRData.QR_Code[14]>=0x33&&QRData.QR_Code[14]<=0x39&&QRData.QR_Code[13]>=0x30&&QRData.QR_Code[13]<=0x39)
-//				   u32Value = u32Value + (QRData.QR_Code[14]-0x33);//+(QRData.QR_Code[13]-0x30)*10;			
-				 TxMsgPtr->Data[4] = (uint8_t)(u32Value>>0);//APP_VERSION;
-				 TxMsgPtr->Data[5] = (uint8_t)(u32Value>>8);
-				 TxMsgPtr->Data[6] = (uint8_t)(u32Value>>16);
-				 TxMsgPtr->Data[7] = (uint8_t)(u32Value>>24);					 
+				 if(CanApp_biSdoRxSuccess == ON)
+				 {
+				 	CanApp_VerStr[0] = '0';
+				 	CanApp_VerStr[1] = '.';
+				 	CanApp_VerStr[2] = '0' + (HARD_SUB_VERSION/10);
+				 	CanApp_VerStr[3] = '0' + (HARD_SUB_VERSION%10);
+				 	CanApp_VerStr[4] = '.';
+				 	if(QRData.QR_Code[30]>=0x30 && QRData.QR_Code[30]<=0x39 && QRData.QR_Code[31]>=0x30 && QRData.QR_Code[31]<=0x39)
+				 	{
+				 		CanApp_VerStr[5] = QRData.QR_Code[30];
+				 		CanApp_VerStr[6] = QRData.QR_Code[31];
+				 	}
+				 	else
+				 	{
+				 		CanApp_VerStr[5] = '0';
+				 		CanApp_VerStr[6] = '0';
+				 	}
+				 	CanApp_VerStr[7] = 0;
+				 	CanApp_ReqMsgNum = 2;
+				 }
+				 TxMsgPtr->Data[4] = CanApp_VerStr[CanApp_CurMsgNum*4 + 0];
+				 TxMsgPtr->Data[5] = CanApp_VerStr[CanApp_CurMsgNum*4 + 1];
+				 TxMsgPtr->Data[6] = CanApp_VerStr[CanApp_CurMsgNum*4 + 2];
+				 TxMsgPtr->Data[7] = CanApp_VerStr[CanApp_CurMsgNum*4 + 3];
 				 break;
 
 			case CANAPP_INDEX_RUN_TIME:

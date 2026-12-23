@@ -330,11 +330,11 @@ void AdcTemperatureGet(void)
 	NtcAd = (NtcAd > ADBIT)?0:NtcAd;
 	BmsData.MosNtcK[0] = AdcNtcToTempK(1, NtcAd);
 	
-	NtcAd = AdcConvertedValue[ADC_INDEX_V3_MOS_NTC];
+	NtcAd = AdcConvertedValue[ADC_INDEX_V2_MOS_NTC];
 	NtcAd = (NtcAd > ADBIT)?0:NtcAd;
 	BmsData.MosNtcK[1] = AdcNtcToTempK(1, NtcAd);
     
-    NtcAd = AdcConvertedValue[ADC_INDEX_V2_MOS_NTC];
+    NtcAd = AdcConvertedValue[ADC_INDEX_V3_MOS_NTC];
 	NtcAd = (NtcAd > ADBIT)?0:NtcAd;
 	BmsData.PreRNtcK = AdcNtcToTempK(1, NtcAd);						// 
 

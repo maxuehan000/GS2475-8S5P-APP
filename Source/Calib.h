@@ -56,6 +56,8 @@ uint8_t CalibInit(volatile _CALIB_INFO_T *calibinfo);
 extern void CalibZeroCurRun(s32 cur);           //在采样电流处调用，用于0电流求平均
 extern uint8_t CalibZeroCurrent(_CALIB_INFO_T *calibinfo); 
 extern void CalibInfoDefault(_CALIB_INFO_T *calibinfo);
+extern uint8_t CalibTotalVol(u8 *uartbuf);         // 电芯总电压校准(B+/B-)
+extern uint8_t CalibPackVol(u8 *uartbuf);          // PACK电压(P+/P-)校准
 
 
 

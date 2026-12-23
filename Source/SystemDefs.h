@@ -35,7 +35,7 @@ extern "C"{
 #endif
 #endif /* __cplusplus */
 
-#define SW_VERSION						"26CX010(GS2475-8S5P)-01-TA-01"
+#define SW_VERSION						"0.16.0"
 #define HW_VERSION						"090-062"
 
 /*******************************************************************************/
@@ -381,6 +381,8 @@ typedef struct
     volatile uint16_t ChgCur;			    // 充电电流校准K值
     volatile int16_t  ZeroCurBias;          // 电流零漂
     volatile uint16_t  ZeroCurOPA;          // 电流零漂
+    volatile uint16_t  VolTotalKi;          // 电芯总压校准K
+    volatile uint16_t  VolPackKi;           // PACK压校准K
     
 }_CALIB_INFO_T;
 

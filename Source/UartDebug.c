@@ -729,13 +729,15 @@ void FuncCurrent(void)
 		// 读取充电电流值
 		case COMM_CHG_CUR:
 		{
-			UartBuf[5] = 2;
-			UartBuf[6] = (u8)(BmsData.ChargeCurrent >> 8);
-			UartBuf[7] = (u8)(BmsData.ChargeCurrent);
+			UartBuf[5] = 4;
+			UartBuf[6] = (u8)(BmsData.ChargeCurrent >> 24);
+			UartBuf[7] = (u8)(BmsData.ChargeCurrent >> 16);
+			UartBuf[8] = (u8)(BmsData.ChargeCurrent >> 8);
+			UartBuf[9] = (u8)(BmsData.ChargeCurrent);
 		}
 		break;
 
-		// 读取马达1的电流值
+		// 读取放电的电流值
 		case COMM_DISCHG_CUR1:
 		{
 			UartBuf[5] = 4;
@@ -992,14 +994,12 @@ void FuncStatus(void)
 			UartBuf[5] = 0;
 		}
 		break;
-#if 0		
 		case COMM_BAT_MCUID:
 		{
 			UartBuf[5] = 1;
-			UartBuf[6] = (GetMcuID()&0xFF);
+			UartBuf[6] = AdcGetIdNum();//(GetMcuID()&0xFF);
 		}
-		break;
-#endif		
+		break;	
 #ifdef AFE_MODEULE		
 		case COMM_BAT_AFE_S:
 		{
@@ -1154,7 +1154,17 @@ void FuncCtrl(void)
 			UartBuf[6] = (status == SUCCESS) ? 1 : 0;
 		}
 		break;
-
+        case COMM_CLEAR_STATUS:
+        {
+            BatStatus.Byte.B0Chg = 0;
+            BatStatus.Byte.B1Dis = 0;
+            BatStatus.Byte.B2SysErr = 0;
+            BatStatus.Byte.B3MosSta = 0;
+            BatStatus.Byte.B4Ext2 = 0;
+            UartBuf[5] = 1;
+			UartBuf[6] =  1;
+        }
+        break;
 		case COMM_SET_RESET:
 		{
 			__disable_irq();
@@ -1329,30 +1339,54 @@ void FuncCtrl(void)
 		{
 			UartBuf[5] = 1;
             UartBuf[6] = 1;
-//			PCHG_ON();
+            AfeSetMosfet(ON_CHG) ;  
+			BatStatus.Bit.PCmos = 1;
 		}
 	    break;
         case COMM_RPO_CHG_MOS_OFF:
 		{
 			UartBuf[5] = 1;
             UartBuf[6] = 1;
-//			PCHG_OFF();
+            AfeSetMosfet(OFF_CHG) ; 
+			BatStatus.Bit.PCmos = 0;
 		}
 	    break;
-        case COMM_RPO_DIS_MOS_ON:
+        case COMM_RPO_DIS_MOS_ON: 
 		{
 			UartBuf[5] = 1;
             UartBuf[6] = 1;
-//			PDSG_ON();
+            PDSG_ON();  
+			BatStatus.Bit.PDmos = 1;
 		}
 	    break;
         case COMM_RPO_DISD_MOS_OFF:
 		{
 			UartBuf[5] = 1;
             UartBuf[6] = 1;
-//			PDSG_OFF();
+            PDSG_OFF(); 
+			BatStatus.Bit.PDmos = 0;
 		}
-	    break;		
+	    break;	
+        case COMM_BL_ODD_NUM:  // F1 08 01 60 14 00 7D F2
+		{
+			UartBuf[5] = 1;
+            UartBuf[6] = 1;
+            {
+                kc61304h_swcb_enable();
+                kc61304h_cb_set(0x0815);
+            }
+		}
+        break;	
+        case COMM_BL_DOUBLE_NUM:  // F1 08 01 60 15 00 7E F2
+		{
+			UartBuf[5] = 1;
+            UartBuf[6] = 1;
+            {
+                kc61304h_swcb_enable();
+                kc61304h_cb_set(0x102A);
+            }
+		}
+	    break;	
         default:
 			break;
 	}
@@ -1368,6 +1402,42 @@ void FuncCalib(u8 RW_Flag)
 {
 	switch(UartBuf[4])
 	{
+		// 电芯总电压校准(B+/B-)
+		case COMM_CALIB_TOTAL_VOL:
+        {
+            uint8_t ret = 0;
+            ret = CalibTotalVol((u8 *)(&UartBuf[6]));			// UartBuf[6..9] 4字节大端真实总压(mV)
+            UartBuf[5] = 1;
+            UartBuf[6] = ret;									// 1成功 0失败
+            if (ret == 1)
+            {
+                ret = DataFlashSystemWrite();
+                if (ERROR == ret)
+                {
+                    UartBuf[6] = 0;
+                }
+            }
+        }
+        break;
+
+		// P+电压(PACK端)校准(P+/P-)
+		case COMM_CALIB_VPACK_VOL:
+        {
+            uint8_t ret = 0;
+            ret = CalibPackVol((u8 *)(&UartBuf[6]));			// 标准值取当前总压
+            UartBuf[5] = 1;
+            UartBuf[6] = ret;									// 1成功 0失败
+            if (ret == 1)
+            {
+                ret = DataFlashSystemWrite();
+                if (ERROR == ret)
+                {
+                    UartBuf[6] = 0;
+                }
+            }
+        }
+        break;
+
 		case COMM_CALIB_CHG_CURRENT:
         {
             uint32_t Temp_Cur;
@@ -1378,7 +1448,7 @@ void FuncCalib(u8 RW_Flag)
             SystemData.calibInfo.ChgCur= (u16)((u32)Temp_Cur*SystemData.calibInfo.ChgCur/BmsData.ChargeCurrent);			// 校准系数乘以1000倍率
 
             /* 充放电同端:只校准放电电流 */
-//            SystemData.calibInfo.DisCur= SystemData.calibInfo.ChgCur;
+            SystemData.calibInfo.DisCur= SystemData.calibInfo.ChgCur;
             
             UartBuf[5] = 1;											// 回复数据1个DATA
             UartBuf[6] = 1;											// 校准成功/失败Flag 1：校准成功，0：校准失败
@@ -1407,7 +1477,7 @@ void FuncCalib(u8 RW_Flag)
             SystemData.calibInfo.DisCur = (u16)((u32)Temp_Cur*SystemData.calibInfo.DisCur/BmsData.DisChargeCurrent);			// 校准系数乘以1000倍率
 
             /* 充放电同端:只校准放电电流 */
-//            SystemData.calibInfo.ChgCur= SystemData.calibInfo.DisCur;
+            SystemData.calibInfo.ChgCur= SystemData.calibInfo.DisCur;
             
             UartBuf[5] = 1;											// 回复数据1个DATA
             UartBuf[6] = 1;											// 校准成功/失败Flag 1：校准成功，0：校准失败
